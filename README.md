@@ -1,36 +1,44 @@
-[English](README.en.md) | **中文**
+# 思考块合并
 
-# @zhourenke/dsh-reasoning-merge
+[English](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/README.en.md)
 
-**把一次模型响应里连续的多段推理合并成一段，界面上只出现一个思考区域。**
+DeepSeek Harness（DSH）有时会在一次回复中连续显示多个「思考」块。插件将相邻的块实时合并，展开一次就能按原顺序读完，段间用空行分隔。
 
-DSH 按 provider 返回的内容块渲染响应；当一次响应被拆成多段推理时，本插件把它们接成一段（段间补一个空行），其余内容原样通过。没有配置项，也没有界面控件，装好即用。
+- **合并前**：`思考 A` → `思考 B` → `工具调用` → `思考 C`
+- **合并后**：`思考 A、B` → `工具调用` → `思考 C`
 
-## 它解决什么问题
+正文或工具调用会隔开前后的思考。即使在同一轮对话中，不同模型调用的思考也不会合并。
 
-- **一次响应里连续出现多个思考区域**：provider 把思考过程分成多段时，界面会一段接一段地列出来；装上本插件后只剩一段。
-- **只改分块，不改内容**：推理原文不增不减，文本、工具调用、用量与结束原因也不受影响。
+插件不会额外调用模型，也不改变正文、工具调用或用量统计。
 
-## 安装
-
-```powershell
-dsh plugin --profile web add "github:zhourenke/dsh-reasoning-merge"
-```
-
-卸载：
-
-```powershell
-dsh plugin --profile web remove @zhourenke/dsh-reasoning-merge
-```
-
-## 生效范围
-
-合并只发生在同一次响应内相邻的两段推理之间——一次响应对应一次模型调用。推理中间一旦出现文本或工具调用，当前段就此结束，之后的推理另起一段；工具调用之后的下一次响应也是如此。
-
-## 兼容性
+## 安装与启用
 
 在 v0.3.0-rc.2（2026-12）下测试通过。
 
-## 许可证
+**Web**：打开 **插件 → 添加插件**，粘贴以下地址，点击 **安装**。如有提示，选择 **立即启用**。
 
-MIT
+```text
+https://github.com/zhourenke/dsh-reasoning-merge
+```
+
+**命令行**：如已安装 `dsh`，也可以直接安装到 `web` profile：
+
+```sh
+dsh plugin --profile web add "github:zhourenke/dsh-reasoning-merge"
+```
+
+打开 **插件 → 思考块合并**，确认 **包含的组件** 下显示 **运行中**。无需配置。
+
+**验证效果**：选用曾连续显示多个「思考」块的模型，发送新消息。展开「思考」，相邻的几段应出现在同一块里。模型没有返回思考或只返回一段时，看不出变化。
+
+## 停用或卸载
+
+在 **思考块合并** 详情页关闭开关即可停用。要移除插件，点击 **卸载**，或在终端运行：
+
+```sh
+dsh plugin --profile web remove @zhourenke/dsh-reasoning-merge
+```
+
+插件只处理新回复。启用前的记录不会改写，停用或卸载也不会拆开已经合并的「思考」块。
+
+[MIT 许可证](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)
