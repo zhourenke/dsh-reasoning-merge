@@ -370,6 +370,24 @@ test('a repeated start, end, or delta for a closed index is dropped', () => {
   assert.equal(output.filter((chunk) => chunk.type === 'reasoning-delta').length, 2)
 })
 
+test('a repeated start for the still-open source keeps its deltas', () => {
+  // The assembler keeps the first start for an index and ignores later ones, so a
+  // provider that repeats the start of the block it is already streaming must not
+  // cost that block its content: the repeated start is dropped, not treated as a
+  // boundary that closes the index before the text arrives.
+  const output = normalizeReasoningChunks([
+    start(0), reasoningDelta(0, 'A'), start(0), reasoningDelta(0, 'B'), reasoningEnd(0, 'AB'),
+    finish(),
+  ])
+
+  assert.deepEqual(reasoningBlocks(output), [{ type: 'reasoning', text: 'AB' }])
+  assert.deepEqual(
+    output.filter((chunk) => chunk.type === 'reasoning-delta').map((chunk) => chunk.text),
+    ['A', 'B'],
+  )
+  assert.equal(output.filter((chunk) => chunk.type === 'block-start').length, 1)
+})
+
 test('propagates upstream stream failures', async () => {
   const source = (async function* () {
     yield start(0)
@@ -533,4 +551,3 @@ test('peerDependencies and README compatibility declarations stay in step', () =
     .sort()
   assert.deepEqual(enMatches, peerVersions, 'README.en.md compatibility lines must match peerDependencies baselines')
 })
-

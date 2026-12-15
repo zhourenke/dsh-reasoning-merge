@@ -4,12 +4,13 @@
  * Merges the adjacent reasoning blocks of one model response by wrapping the
  * global `llm/stream` waterfall. There is no browser half.
  *
- * Verified against DSH 0.2.2-rc.5: the `llm/stream` waterfall signature, the
+ * Verified against DSH 0.3.0-rc.2: the `llm/stream` waterfall signature, the
  * `StreamChunk` grammar, the `reasoning` block shape, and the
  * `finish.replayState` envelope are unchanged from the 0.2.0 line. No
  * shipped DSH package merges adjacent reasoning blocks, so the transform still
  * owns exactly one behavior: `BlockAssembler` keeps one block per stream index,
- * `AssistantStreamAccumulator` packs delta runs per index,
+ * `AssistantStreamAccumulator` packs delta runs per index (validating each
+ * chunk's shape first, which this transform's synthesized chunks satisfy),
  * `joinAssistantStreamText` joins text fragments while excluding reasoning, and
  * the chat client keys its live block list by `chunk.index`.
  *
