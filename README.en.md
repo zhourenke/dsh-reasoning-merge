@@ -17,7 +17,7 @@ DSH renders a response from the content blocks the provider returns; when one re
 dsh plugin --profile web add "github:zhourenke/dsh-reasoning-merge"
 ```
 
-**Restart DSH** after installing.
+The web profile has HMR enabled: the next profile recomposition after installation loads the plugin, so a restart is usually unnecessary; if the plugin list does not show it, restart DSH. A profile without HMR (headless, SDK, ACP, and so on) still needs a restart.
 
 Once loaded, the DSH plugin list shows this plugin's name, description, and icon in the interface language.
 
@@ -33,7 +33,7 @@ Merging happens only between adjacent reasoning segments within one response —
 
 ## Compatibility
 
-Tested with v0.2.2-rc.5 (November 2026).
+Tested with v0.3.0-rc.2 (December 2026).
 
 ## License
 

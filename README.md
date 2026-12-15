@@ -17,7 +17,7 @@ DSH 按 provider 返回的内容块渲染响应；当一次响应被拆成多段
 dsh plugin --profile web add "github:zhourenke/dsh-reasoning-merge"
 ```
 
-安装后需要**重启 DSH**。
+web profile 开启了 HMR：安装完成后，下一次 profile 重组合会自动载入本插件，通常**不必重启**；如果插件列表里还没有它，再重启 DSH。未启用 HMR 的 profile（headless / SDK / ACP 等）仍需重启。
 
 装好后，DSH 的插件列表里会显示本插件的中文/英文名称、说明与图标，随界面语言切换。
 
@@ -33,7 +33,7 @@ dsh plugin --profile web remove @zhourenke/dsh-reasoning-merge
 
 ## 兼容性
 
-在 v0.2.2-rc.5（2026-11）下测试通过。
+在 v0.3.0-rc.2（2026-12）下测试通过。
 
 ## 许可证
 
