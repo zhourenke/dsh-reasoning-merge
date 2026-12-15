@@ -2,43 +2,41 @@
 
 [中文](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/README.md)
 
-This DeepSeek Harness (DSH) plugin merges adjacent **Think** blocks as a model response streams in. Expand one block to read the segments in order, separated by a blank line.
+Merge consecutive **Think** blocks in a single DeepSeek Harness (DSH) response. The segments stream in order, separated by a blank line. Expand one block to read them all.
 
-- **Before:** `Think A` → `Think B` → `Tool call` → `Think C`
-- **After:** `Think A and B` → `Tool call` → `Think C`
+The plugin makes no extra model requests and leaves the answer text, tool calls, and usage counts unchanged.
 
-Answer text or a tool call keeps the surrounding blocks separate. The plugin never merges reasoning across model calls, even within the same turn.
+## Install and verify
 
-It makes no extra model requests and leaves the answer text, tool calls, and usage counts unchanged.
+In the DSH sidebar, open **Plugins → Add plugin**, enter `github:zhourenke/dsh-reasoning-merge`, and select **Install**. If prompted, select **Enable now**.
 
-## Install and enable
-
-Tested with v0.3.0-rc.2 (December 2026).
-
-**Web:** Open **Plugins → Add plugin**, paste the address below, and select **Install**. If prompted, select **Enable now**.
-
-```text
-https://github.com/zhourenke/dsh-reasoning-merge
-```
-
-**Command line:** If you have the `dsh` CLI, you can install the plugin in the `web` profile instead:
+You can also install from a terminal with `dsh`, `pnpm`, and Git. The commands below use the `web` profile. If you use another profile, replace `web` with its name.
 
 ```sh
 dsh plugin --profile web add "github:zhourenke/dsh-reasoning-merge"
 ```
 
-Open **Plugins → Reasoning Merge** and check for **Running** under **Components**. No configuration is needed.
+Open **Plugins → Installed → Reasoning Merge**. If you see **Running** under **Components**, the plugin is active. No configuration is needed.
 
-**Check the result:** Send a new message to a model that previously showed several **Think** blocks in a row. Expand **Think** to see the adjacent segments together. If the model returns only one reasoning segment or none at all, you won’t see a change.
+Send a new message to a model that previously showed several **Think** blocks in a row. Expand **Think** in the new reply to see the adjacent segments together. If the model returns only one reasoning segment or none at all, you won’t see a change.
+
+**Why do I still see several Think blocks?** A single turn can involve multiple model calls. The plugin keeps reasoning from different calls separate. Even within one call, it won’t merge blocks separated by answer text or a tool call.
+
+- Before: `Think A` → `Think B` → `Tool call` → `Think C`
+- After: `Think A and B` → `Tool call` → `Think C`
 
 ## Disable or uninstall
 
-To disable the plugin, turn off the switch on the **Reasoning Merge** page. To remove it, select **Uninstall** or run:
+Open **Plugins → Installed → Reasoning Merge**. Turn off the switch to pause merging, or select **Uninstall** to remove the plugin. You can also uninstall it from a terminal:
 
 ```sh
-dsh plugin --profile web remove @zhourenke/dsh-reasoning-merge
+dsh plugin --profile web remove "@zhourenke/dsh-reasoning-merge"
 ```
 
-The plugin only processes new replies. It leaves earlier replies untouched, and disabling or uninstalling it won’t split blocks already saved together.
+The plugin only processes new replies. Enabling it leaves earlier replies untouched, and disabling or uninstalling it won’t split blocks already saved together.
+
+## DSH compatibility
+
+Tested with v0.3.0-rc.2 (December 2026).
 
 [MIT License](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)
