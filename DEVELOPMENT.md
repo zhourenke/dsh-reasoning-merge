@@ -96,7 +96,7 @@ was measured on, so the next shell change is a re-check rather than a guess:
 |---|---|
 | `pnpm install` / `run typecheck` / `run build` / `test` (here) | re-run on pwsh 7.6.7 (2026-12); the verdict is `$LASTEXITCODE`, and a successful `pnpm run` still writes its script echo to stderr, so stderr output is not a failure signal |
 | `dsh plugin --profile web add` / `remove` (README pair) | measured on 7.6.6; the unquoted `@zhourenke/dsh-reasoning-merge` argument reaches the command verbatim, so it needs no quoting |
-| The session-record pipeline (「User-visible contract」) | measured on 7.6.6 and adapted for the current compressed-JSONL layout in this cycle; counts reasoning blocks per message correctly and skips unparseable lines |
+| The session-record pipeline (「User-visible contract」) | Check the ordered block types for each assistant message; malformed lines are skipped. |
 | `New-Item -ItemType Junction` (「Development mount」) | re-run on 7.6.7 (2026-12); creates the junction, and the target is readable through it |
 | `[System.IO.Directory]::Delete($link, $false)` (「Removal」) | measured on 7.6.6; removes the junction and leaves the target intact |
 
@@ -184,28 +184,25 @@ from a well-formed stream, which is why it is a defect rather than a redesign.
 
 ## User-visible contract
 
-The transformer's user-visible behavior contract; the README states a
-trimmed subset of it. Each row is backed by the policy above and must stay
-true whenever either the transformer or the README changes.
+Check grouping per model response, not per turn. With the plugin running,
+`reasoning A → reasoning B → tool call → reasoning C` becomes
+`reasoning A\n\nB → tool call → reasoning C`. Text also ends a group.
+Each group keeps its first index; the stream policy above defines the exact
+separators and handling of incomplete sources.
 
-| README statement | Backing behavior |
-|---|---|
-| One thinking region per response | Adjacent reasoning sources become one block that keeps the first source's index. |
-| Former segments joined in order, separated by a blank line | Two line breaks are inserted between non-empty sources; whitespace-only sources contribute no separator. |
-| Merging happens within one response only | Normalizer state is created per `llm/stream` call and never crosses calls. |
-| Reasoning separated by text or a tool call is not merged | A non-reasoning chunk closes the current group with a synthetic block end, and so does the end of the input; the next reasoning block starts a new group. |
-| Text, tool calls, usage, and finish reasons are unchanged | Every non-reasoning chunk is forwarded as received; only merged groups get rewritten indices. |
-| Only new responses are affected | The transformer rewrites the live stream only; durable records already written are never revisited. |
-| Installing or uninstalling takes effect without editing DSH | The plugin is a bundle-layer row. An HMR-enabled profile (the web profile is one) recomposes when `dsh.profile.bundles` changes, so the row starts or stops there; a profile without HMR loads or drops it at the next start. |
-| No configuration, no off switch | The plugin declares no config and no settings section; disabling means uninstalling. |
-| Removable at any time; new responses then return to the original division | The transformer runs only while its bundle row is composed. Removing the row through a dependency install stops loading at the next start, so the live stream is no longer rewritten. Durable records are never rewritten: removal does not un-merge history. |
+The plugin has no settings of its own. DSH can disable the bundle without
+uninstalling it. In the Web plugin details, check that the component is
+running, not just that the package is installed. Disabling or removing the
+bundle stops merging future responses; none of these operations rewrites
+saved messages.
 
-Verify the record-level claim on a live session. The web profile stores a session
-as a zstd-compressed JSONL file named `session.v<n>.jsonl.zstd` (the generation
-number follows the log format) under
-`$env:DSH_HOME\sessions\<workspace>\<session-id>\`, and this machine has no
-`zstd` reader (`7z` is what is available), so extract one first. The expected
-result is only `1` and `0`, never `2` or more:
+To spot-check a session, inspect the block types in order. The web profile
+stores `session.v<n>.jsonl.zstd` (where `n` is the log format generation)
+under `$env:DSH_HOME\sessions\<workspace>\<session-id>\`. Extract it with
+`7z` and substitute the actual path and generation below. A count alone
+cannot establish a merge: the provider may already return a single block,
+and separate groups in one response are valid. Compare the same input with
+the plugin enabled and disabled to verify the transformation.
 
 ```powershell
 $dir = Join-Path $env:TEMP 'dsh-session'
@@ -215,8 +212,7 @@ $log = Join-Path $dir 'session.v<N>.jsonl'
 Get-Content $log -Encoding utf8 -Tail 2000 |
   ForEach-Object { try { $_ | ConvertFrom-Json } catch { $null } } |
   Where-Object { $_ -and $_.type -eq 'assistant/message' } |
-  ForEach-Object { @($_.data.message.content | Where-Object { $_.type -eq 'reasoning' }).Count } |
-  Group-Object | Sort-Object Name | Select-Object Name, Count
+  ForEach-Object { ($_.data.message.content | ForEach-Object { $_.type }) -join ' → ' }
 ```
 
 ## Development mount
