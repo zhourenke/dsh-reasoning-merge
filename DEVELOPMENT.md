@@ -1,272 +1,47 @@
-# Development Notes
+# 思考块合并：维护与验证
 
-This package is a Host-only Cordis plugin. It wraps the global `llm/stream`
-waterfall and merges consecutive reasoning blocks before the Agent Loop records
-or assembles them. There is intentionally no browser bundle.
+安装与使用见 [README.md](README.md)。通用的打包、版本编号和 profile 操作见工作区的 `PLUGIN_RELEASE_GUIDE.md`。
 
-`README.md` / `README.en.md` are the user-facing interface and carry only what a
-user needs to install the plugin and confirm it works. This file carries the
-maintainer-facing mechanism, the exact merge policy, and the statements the
-README makes that must stay true.
-
-## Repository layout
-
-| Path | Purpose |
-|---|---|
-| `src/index.ts` | Host stream transformer and Cordis entry point |
-| `lib/index.js` and `lib/types/` | Precompiled Route A distribution artifacts |
-| `test/index.test.mjs` | Pure, assembler, lifecycle, and plugin contract tests |
-| `cordis.patch.yml` | Bundle patch that inserts the Host plugin row |
-| `icon.svg` | Plugin-list icon, read by the Host without evaluating plugin code |
-| `locale/en.json` / `locale/zh.json` | Plugin-list display text, one file per language id |
-| `README.md` / `README.en.md` | User-facing install and verification guide (auto-included in the package payload) |
-| `.profile-before-web/` | Local-only before-image for the authorized web-profile mount |
-
-## Host baseline
-
-Verified against **DSH v0.3.0-rc.2** (2026-12) and Cordis **4.2.0** — the exact
-pair the host ships: `dsh-llm@0.3.0-rc.2` declares `@deepseek-ai/cordis` as
-`~4.2.0`. Re-run the release guide's 「DSH 升级后的复核」 after every Host upgrade;
-the checks that matter for this plugin are the `llm/stream` waterfall signature,
-the `StreamChunk` grammar, the exported host symbols, the admission gate, and
-the display metadata read.
-
-Single-baseline binding points:
-- `peerDependencies`: `@deepseek-ai/dsh-llm` declares `^0.3.0-rc.2` and
-  `@deepseek-ai/cordis` declares `^4.2.0`. The window is deliberately one Host
-  generation. `0.2.2-rc.5` satisfies neither arm, so a Host still on the previous
-  line skips the bundle at the admission gate instead of running a transform
-  verified against a different one.
-- `version`: `0.3.0-rc.2.1`, the dot-preserved `rc.N.M` shape that release guide
-  §2.11 binds to a tuple migration. The tuple moved (0.2.2 → 0.3.0), so the new
-  shape does not sort below the retired `0.2.2-rc.5.1` and implies no downgrade;
-  within this tuple the shape stays fixed.
-- `devDependencies`: pinned to the same two versions the peer range names, so
-  local type checks and tests run against the emitted types of that exact Host
-  rather than a range-resolved neighbour.
-- Test suite: `test/index.test.mjs` reverse-derives the README compatibility
-  rows from `peerDependencies`, so one arm means exactly one row per README.
-
-The transform is not a Host feature. Checked against the shipped packages:
-
-| Host mechanism | Keyed by | Why it does not merge |
-|---|---|---|
-| `BlockAssembler` (`dsh-llm`) | stream `index` | One partial per index; adjacent reasoning indexes stay two blocks. Unchanged in 0.3.0-rc.2. |
-| `AssistantStreamAccumulator` / `assembleAssistantStream` (`dsh-llm`) | stream `index` | Packs consecutive deltas of one index into a run; never joins two indexes. 0.3.0-rc.2 additionally validates each chunk's shape, but the packing rule is unchanged. |
-| `joinAssistantStreamText` (`dsh-llm`) | — | Joins text-delta fragments only, and its own contract excludes reasoning fragments. |
-| Live chat block state (`dsh-client-ui-chat`) | `chunk.index` | `blocks[chunk.index]` in the assistant step state. 0.3.0-rc.2 adds a Turn-level process disclosure that folds reasoning rows into the Turn's process, but every reasoning block still renders its own `ReasoningRow` disclosure and no text is joined; `reasoningText()` only strips a display-only `<signature>` prefix. |
-| pi-ai responses stream (`@earendil-works/pi-ai`) | `event.output_index` | Each reasoning output item gets its own slot, which is what splits one response into several reasoning blocks in the first place. |
-
-The default composition installs exactly two `llm/stream` listeners in
-0.3.0-rc.2, and neither is easy to mistake for this transform once named:
-`dsh-session-title` registers with `{ global: true, prepend: true }` and only
-records the request behind the first prompt so it can name the session, while
-`dsh-session-checkpoint-policy` awaits the session flush before the first chunk
-and then yields every chunk untouched. The experimental `dsh-timeline` bundle,
-outside the default composition, adds a third listener that records a main-turn
-request for its replay reports and likewise yields every chunk untouched. The
-`dsh-llm/invariant` companion that used to police the chunk grammar is still not
-exported by `dsh-llm@0.3.0-rc.2` at all; the same grammar this transform
-satisfies by synthesizing a start for delta-only sources, an end before every
-non-reasoning boundary, and draining open blocks at EOF is simply the protocol
-the assembly layer assumes. 0.3.0-rc.2 also documents a boundary this plugin
-already respects: a loop-built request arrives deep-frozen and is a pure function
-of the session log, so listeners read it and never rewrite it — this transform
-reads nothing from `options` at all.
-
-No shipped DSH package merges adjacent reasoning blocks, and the versions this
-plugin declares are the versions it was verified against. Re-checked for the
-0.3.0-rc.2 line: `BlockAssembler` still keys partials by stream index,
-`AssistantStreamAccumulator` still packs one index's deltas into one run (it now
-validates each chunk's shape first), the chat client still keys live blocks by
-`chunk.index`, and the Turn-level process disclosure added in this release
-groups rows into the process rail without joining their text — every reasoning
-block still renders its own `ReasoningRow` disclosure and `reasoningText()` only
-strips a display-only `<signature>` prefix.
-
-## Shell baseline
-
-The shell commands in this repository were re-checked on **pwsh 7.6.7** (2026-12);
-the environment moved off Windows PowerShell 5.1 earlier in the same cycle (5.1 is
-still installed and still on `PATH`). None of them needed a change for the move,
-because none uses version-dependent syntax — but each one records below what it
-was measured on, so the next shell change is a re-check rather than a guess:
-
-| Command (where it appears) | Measured result |
-|---|---|
-| `pnpm install` / `run typecheck` / `run build` / `test` (here) | re-run on pwsh 7.6.7 (2026-12); the verdict is `$LASTEXITCODE`, and a successful `pnpm run` still writes its script echo to stderr, so stderr output is not a failure signal |
-| `dsh plugin --profile web add` / `remove` (README pair) | measured on 7.6.6; the unquoted `@zhourenke/dsh-reasoning-merge` argument reaches the command verbatim, so it needs no quoting |
-| The session-record pipeline (「User-visible contract」) | Check the ordered block types for each assistant message; malformed lines are skipped. |
-| `New-Item -ItemType Junction` (「Development mount」) | re-run on 7.6.7 (2026-12); creates the junction, and the target is readable through it |
-| `[System.IO.Directory]::Delete($link, $false)` (「Removal」) | measured on 7.6.6; removes the junction and leaves the target intact |
-
-`$PSVersionTable.PSEdition` tells the two shells apart: `Core` is pwsh, `Desktop`
-is 5.1. Version-dependent PowerShell behavior is documented once, in the release
-guide's 「PowerShell 版本基线」; do not restate it here.
-
-## Local development
+## 本地验证
 
 ```powershell
-pnpm install --no-frozen-lockfile
+pnpm install --frozen-lockfile
 pnpm run typecheck
-pnpm run build
 pnpm test
+pnpm run check:host
+pnpm pack --dry-run
 ```
 
-The `test` script builds before executing `node --test`, so tests always run the
-same compiled artifacts that a git installation receives. Do not add a
-`prepare` script. The `lib/` output and its declarations must be committed with
-source changes.
+- `pnpm test` 先编译，再由 `test/index.test.mjs` 加载 `lib/index.js`。修改源码时一并提交生成的 JavaScript 和类型声明。测试还会核对双语 README 的兼容性说明与 DSH peer 声明。
+- `pnpm run check:host` 需要 `DSH_INSTALL_DIR` 指向 npm 版 `@deepseek-ai/dsh` 的包目录。脚本核对实际 CLI 与 Cordis 版本，在临时 `DSH_HOME` 下通过目录链接加载 `dsh-base` 和本插件。它不启动 Web 服务，不修改现用 profile，也不调用付费模型。
+- `scripts/check-host.mjs` 只用探针替代模型适配器。它通过真实的 `ctx.llm.stream()` 发出同一组块，再用宿主的 `AssistantStreamAccumulator` 记录并还原。插件管理器依次停用和重新启用插件，确认同一输入在两种状态下的差异。
+- 目录链接不能证明发布包包含全部文件。检查包内的 `lib/`、`cordis.patch.yml`、图标、语言文件和两份 README。
 
-## Stream policy
+## DSH 0.4.0-rc.1
 
-Each `llm/stream` call has independent state. The transformer merges only
-consecutive reasoning sources, uses two line breaks between non-empty sources,
-and keeps text, tool-call, usage, finish reason, and request boundaries intact.
-A synthetic reasoning block end is emitted before every non-reasoning boundary.
-When merging changes the block count, `finish.replayState.response` is retained
-and the opaque block-aligned `replayState.blocks` field is removed. That drop is
-the one the Host contract sanctions: `ReplayEnvelope.blocks` carries one entry
-per emitted block, and assembly discards the whole envelope when that length no
-longer matches the emitted block count — so keeping it after a merge would cost
-the response-level half too. The options object is only read; a loop-built
-request arrives deep-frozen and is never rewritten.
+本插件只在 Host 的 `llm/stream` 上注册监听器，不注入服务，也没有浏览器入口。升级前的 `@deepseek-ai/dsh-llm` peer `^0.3.0-rc.2` 会让宿主跳过整个 bundle。本版使用 `^0.4.0-rc.1`，开发依赖与宿主的 `dsh-llm` 和 Cordis `4.3.0` 对齐。
 
-The transformer also synthesizes a reasoning start for delta-only or
-block-end-only reasoning so the result satisfies the installed LLM stream
-invariant. A delta arriving after its source index has been closed is ignored,
-matching `BlockAssembler` behavior.
+升级时检查以下接口。
 
-A group is held open until a non-reasoning chunk proves the reasoning has
-ended, so the end of the input has to close it too: both entry points drain the
-normalizer after their last chunk, and the streaming wrapper does it when the
-provider stream reports done. That covers a provider that stops without a
-terminal `finish` — the parity a truncated stream would otherwise lose, since
-the block end it was holding is the one the grammar needs. No `finish` chunk is
-ever synthesized: that terminal event belongs to the provider, and inventing one
-would also mean inventing a `reason`. For every well-formed provider stream the
-drain is a no-op, because `finish` already closed the group.
+- `dsh-llm` 根入口仍声明 Cordis 的 `llm/stream` 事件并导出 `StreamChunk`。保留类型导入，以便 TypeScript 校验监听器签名。只有扩展 LLM 映射表时才需要在 `/types` 上合并声明。本插件没有扩展映射表，也没有使用 `ctx.on` 的旧布尔参数。
+- `BlockAssembler` 按索引首次出现的顺序组装，`AssistantStreamAccumulator` 只压缩同一索引的连续增量。聊天界面的 `AssistantMarkdown` 仍为每个有内容的思考块渲染 `ReasoningRow`。如果以后宿主能在记录前合并不同索引的相邻思考块，先用停用对照确认是否仍需要本插件。
 
-## Stream state invariants
+## 合并规则
 
-The transformer is a small state machine, and three invariants hold it together.
-They are what let it merge while streaming instead of buffering, and the code
-relies on them rather than re-checking them at every step:
+每次模型调用使用独立状态。监听器只消费 `next()` 返回的流，不改写请求。判断效果要看每条回复的块顺序，不能按整个用户回合统计思考块数量。
 
-- **A group keeps its first source's index.** Emitted chunks are rewritten to
-  `group.mergedIndex`, fixed when the group opens and never changed. That is why
-  sources can be emitted live as they arrive: only the sources after the first
-  need an index rewrite, and whether to merge is known the moment one starts.
-- **An outstanding separator is the only text ever held back.** `pendingText` is
-  written in a single place — the first delta of a source that joined a
-  non-empty group — and cleared whenever it is flushed, so nothing stays trapped
-  once a source has emitted.
-- **A source is `closed` exactly when its index is already in
-  `closedIndexes`.** Both are set together in `closeCurrent` and neither is
-  undone, and a source is only ever created for an index not yet there. "The
-  active source has ended" and "this index already produced a block" are then the
-  same question at two scopes, which is why a repeated start, delta, or
-  block-end for a closed index drops uniformly.
-
-A source that never ended is closed when the next block arrives rather than
-merged into it, so a provider that restarts a block without ending the previous
-one gets two blocks and no text is spliced across a boundary the provider drew.
-
-**A repeated start for the source that is already open is dropped, not treated as
-a boundary.** It has to be: closing the open source registers its index in
-`closedIndexes`, and the group then opened on that same index can never receive a
-delta again — every following chunk of the block is filtered out and the block
-assembles empty while its deltas are silently lost. The assembler itself keeps
-the first start for an index and ignores later ones, so dropping the repeat is
-also the behavior the rest of the pipeline assumes. The case is reachable from a
-provider that re-announces a block it is still streaming; it is not reachable
-from a well-formed stream, which is why it is a defect rather than a redesign.
-
-## User-visible contract
-
-Check grouping per model response, not per turn. With the plugin running,
-`reasoning A → reasoning B → tool call → reasoning C` becomes
-`reasoning A\n\nB → tool call → reasoning C`. Text also ends a group.
-Each group keeps its first index; the stream policy above defines the exact
-separators and handling of incomplete sources.
-
-The plugin has no settings of its own. DSH can disable the bundle without
-uninstalling it. In the Web plugin details, check that the component is
-running, not just that the package is installed. Disabling or removing the
-bundle stops merging future responses; none of these operations rewrites
-saved messages.
-
-To spot-check a session, inspect the block types in order. The web profile
-stores `session.v<n>.jsonl.zstd` (where `n` is the log format generation)
-under `$env:DSH_HOME\sessions\<workspace>\<session-id>\`. Extract it with
-`7z` and substitute the actual path and generation below. A count alone
-cannot establish a merge: the provider may already return a single block,
-and separate groups in one response are valid. Compare the same input with
-the plugin enabled and disabled to verify the transformation.
-
-```powershell
-$dir = Join-Path $env:TEMP 'dsh-session'
-7z e '<session dir>\session.v<N>.jsonl.zstd' "-o$dir" -y | Out-Null
-$log = Join-Path $dir 'session.v<N>.jsonl'
-
-Get-Content $log -Encoding utf8 -Tail 2000 |
-  ForEach-Object { try { $_ | ConvertFrom-Json } catch { $null } } |
-  Where-Object { $_ -and $_.type -eq 'assistant/message' } |
-  ForEach-Object { ($_.data.message.content | ForEach-Object { $_.type }) -join ' → ' }
+```text
+停用    A → B → 工具调用 → C
+启用    A\n\nB → 工具调用 → C
 ```
 
-## Development mount
+- 只有按首次出现顺序排在最后、已经收到结束事件的思考块可以与下一段合并。合并组沿用首段索引。正文、工具调用或用量事件打断连续性，但不能提前关闭仍可能收到增量的索引。
+- 不同索引可以交错返回。`open` 保存尚未结束的来源，`closed` 拦截已结束索引的重复事件。缺少开始事件时补发一次。正常流结束或收到 `finish` 时收尾，不凭空生成 `finish`。消费者提前取消时只关闭上游。
+- 仅在两段含非空白字符的内容之间插入空行。后一段开头的空白暂存到首个有效字符或结束事件。以 `block-end` 的全文为准，能确定是补全时立即发出缺失的后缀，否则由最终块替换已展示的草稿。
+- 没有合并时，原样传递 `finish`。实际合并后，原有 `replayState.blocks` 与输出不再一一对应，保留 `response` 和请求标识，不猜测或拼接适配器私有的块签名。需要完整块元数据的 DeepSeek Messages 和 pi-ai 适配器可能降级为普通历史回放。
 
-The active web profile can load this checkout through a profile-local junction:
+## 核对 Web 开发挂载
 
-```powershell
-New-Item -ItemType Junction `
-  -Path "$env:DSH_HOME\profiles\web\node_modules\@zhourenke\dsh-reasoning-merge" `
-  -Target "C:\path\to\dsh-reasoning-merge"
-```
+当前开发挂载通过 `web` profile 的目录连接点指向本仓库，插件行来自包内的 `cordis.patch.yml`。保留本地忽略的 `.profile-before-web/` 作为挂载前记录。手工创建且未写入 `dependencies` 的连接点与包管理器安装不同，移除前须核对来源和连接点目标，不能删除仓库目录。
 
-The profile `package.json` must also list
-`@zhourenke/dsh-reasoning-merge` in `dsh.profile.bundles`. The bundle row is
-provided by this package's `cordis.patch.yml`; no profile patch row is needed.
-Building the checkout does not by itself reload an already-running DSH process.
-An HMR-enabled profile (the web profile is one) re-imports the loaded files of a
-junction target on the next profile recomposition, so after `pnpm run build` a
-profile-patch save or a `dsh.profile.bundles` change picks the new `lib/` up; a
-profile without HMR still needs a manual restart.
-
-The profile before-image used for the mount is intentionally ignored by git and
-must remain available until the profile files, junction target, and final hashes
-have been checked.
-
-## Removal
-
-Removal behaves differently depending on the install form (measured on
-DSH v0.1.5-rc.1, 2026-09, in a throwaway profile; this path is package-manager
-and profile bookkeeping rather than Host behavior, and it has not been
-re-measured since — the current baseline is v0.3.0-rc.2):
-
-| Install form | `dsh plugin remove` | Result |
-|---|---|---|
-| Dependency install (`dsh plugin add`, incl. `link:`) | exit 0 | The `dependencies` entry and the `dsh.profile.bundles` row are both removed; the composed config afterwards has no `dsh-reasoning-merge` row, so the next start does not load the plugin and new responses restore the original block division. An orphaned junction may remain in `node_modules` and is harmless. |
-| Manual junction mount (not in `dependencies`) | exit 1 (`ERR_PNPM_CANNOT_REMOVE_MISSING_DEPS`) | Nothing is cleaned: the `bundles` row stays and the junction stays. |
-
-A manual junction mount therefore needs three manual steps. First delete the
-junction itself, naming it by absolute path: `Directory::Delete` resolves a
-relative path against the .NET current directory, which `Set-Location` does not
-move (measured on 7.6.6, same as 5.1).
-
-```powershell
-$link = "$env:DSH_HOME\profiles\web\node_modules\@zhourenke\dsh-reasoning-merge"
-[System.IO.Directory]::Delete($link, $false)
-```
-
-Then remove the package name from `dsh.profile.bundles` by hand and restart DSH.
-`Directory::Delete` is kept over `Remove-Item` because it says "the link, not the
-target" at the API level instead of relying on how `Remove-Item` treats a reparse
-point — a difference that is not about the shell, and whose measurement lives in
-the release guide's 「改动运行中配置要留还原证据」.
-
-The README gives the uninstall command for the dependency-install form only. A
-junction mount is not an install form the README offers — it is the development
-mount described above, which the reader reaches from this file with the checkout
-in hand — so its three manual steps live here and not in the README.
+查看 `list_bundles` 中的版本、来源及错误，再用 `list_plugins` 确认 `include:dsh-reasoning-merge` 的 `fiberPhase` 为 `active`。仅有 `enabled: true` 表示保存了启用选择，不代表宿主已加载。

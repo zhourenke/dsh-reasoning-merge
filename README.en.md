@@ -20,7 +20,7 @@ Open **Plugins → Installed → Reasoning Merge**. If you see **Running** under
 
 Send a new message to a model that previously showed several **Think** blocks in a row. Expand **Think** in the new reply to see the adjacent segments together. If the model returns only one reasoning segment or none at all, you won’t see a change.
 
-**Why do I still see several Think blocks?** A single turn can involve multiple model calls. The plugin keeps reasoning from different calls separate. Even within one call, it won’t merge blocks separated by answer text or a tool call.
+**Why do I still see several Think blocks?** A single turn can involve multiple model calls. The plugin keeps reasoning from different calls separate. Within one call, blocks stay separate if the model streams them in parallel or puts answer text or a tool call between them.
 
 - Before: `Think A` → `Think B` → `Tool call` → `Think C`
 - After: `Think A and B` → `Tool call` → `Think C`
