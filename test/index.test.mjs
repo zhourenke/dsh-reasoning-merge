@@ -162,7 +162,7 @@ test('does not add separators between deltas of one source block', () => {
 test('empty reasoning blocks do not create an extra separator', () => {
   const input = [
     start(0), reasoningDelta(0, 'A'), reasoningEnd(0, 'A'),
-    start(1), reasoningEnd(1, ''),
+    start(1), reasoningDelta(1, ''), reasoningEnd(1, ''),
     start(2), reasoningDelta(2, 'B'), reasoningEnd(2, 'B'),
     finish(),
   ]
@@ -205,6 +205,69 @@ test('a source that never ended is closed instead of merged', () => {
       { type: 'reasoning', text: 'A' },
       { type: 'reasoning', text: 'B' },
     ])
+  }
+})
+
+test('interleaved reasoning indexes retain every delta and never merge across an overlap', () => {
+  const input = [
+    start(3), reasoningDelta(3, 'A'), start(8), reasoningDelta(8, 'X'),
+    reasoningDelta(3, 'B'), reasoningDelta(8, 'Y'),
+  ]
+  for (const ends of [
+    [reasoningEnd(3, 'AB'), reasoningEnd(8, 'XY')],
+    [reasoningEnd(8, 'XY'), reasoningEnd(3, 'AB')],
+  ]) {
+    const output = normalizeReasoningChunks([...input, ...ends, finish()])
+    assert.deepEqual(output.slice(0, input.length), input)
+    assert.deepEqual(reasoningBlocks(output), [
+      { type: 'reasoning', text: 'AB' },
+      { type: 'reasoning', text: 'XY' },
+    ])
+  }
+})
+
+test('text and tool calls interrupt merging without closing a still-streaming source', () => {
+  for (const boundary of [
+    [textStart(4), textDelta(4, 'reply'), textEnd(4, 'reply')],
+    [toolStart(4), toolDelta(4, 't', 'read', '{}'), toolEnd(4, 't', 'read', '{}')],
+  ]) {
+    const output = normalizeReasoningChunks([
+      reasoningEnd(0, 'A'), start(1), reasoningDelta(1, 'B'), ...boundary,
+      reasoningDelta(1, 'C'), reasoningEnd(1, 'BC'), reasoningEnd(5, 'D'), finish(),
+    ])
+    assert.deepEqual(assemble(output).blocks(), [
+      { type: 'reasoning', text: 'A\n\nBC' }, boundary[2].block, { type: 'reasoning', text: 'D' },
+    ])
+    assert.deepEqual(output.filter(c => c.index === 4), boundary)
+    assert.ok(output.some(c => c.type === 'reasoning-delta' && c.index === 0 && c.text === 'C'))
+  }
+})
+
+test('the end supplies a missing suffix or replaces unsent whitespace before the next block', () => {
+  const output = normalizeReasoningChunks([
+    reasoningDelta(0, 'A'), reasoningEnd(0, 'AB'),
+    reasoningDelta(1, ' '), reasoningEnd(1, ' C'),
+    reasoningDelta(2, 'D'), reasoningEnd(2, 'DE'), finish(),
+  ])
+  const streamed = output.filter(c => c.type === 'reasoning-delta').map(c => c.text).join('')
+  assert.equal(streamed, 'AB\n\n C\n\nDE')
+  assert.equal(reasoningBlocks(output)[0].text, streamed)
+})
+
+test('a corrected block-end replaces provisional text without appending it twice', () => {
+  const output = normalizeReasoningChunks([
+    reasoningDelta(0, 'draft'), reasoningEnd(0, 'final'), reasoningEnd(1, 'next'), finish(),
+  ])
+  assert.deepEqual(output.filter(c => c.type === 'reasoning-delta').map(c => c.text), ['draft', '\n\nnext'])
+  assert.equal(reasoningBlocks(output)[0].text, 'final\n\nnext')
+})
+
+test('a finish or EOF closes every incomplete source exactly once', () => {
+  const partial = [reasoningDelta(0, 'A'), reasoningDelta(1, 'B'), reasoningDelta(0, 'C')]
+  for (const terminal of [[], [finish()]]) {
+    const output = normalizeReasoningChunks([...partial, ...terminal])
+    assert.deepEqual(output.filter(c => c.type === 'block-end'), [reasoningEnd(0, 'AC'), reasoningEnd(1, 'B')])
+    assert.deepEqual(output.filter(c => c.type === 'finish'), terminal)
   }
 })
 
@@ -309,17 +372,16 @@ test('supports delta-only and block-end-only reasoning', () => {
 })
 
 test('preserves usage and all finish reasons', () => {
-  for (const kind of ['stop', 'max-tokens', 'error', 'aborted']) {
+  for (const reason of [
+    { kind: 'stop' }, { kind: 'tool-calls' }, { kind: 'max-tokens', maxTokens: 256 },
+    { kind: 'error', failure: { code: 'NETWORK', message: 'offline' } },
+    { kind: 'aborted', failure: { code: 'ABORTED', message: 'cancelled' } },
+  ]) {
     const input = [
-      start(0), reasoningDelta(0, kind), reasoningEnd(0, kind),
-      usage(11), finish(kind),
+      reasoningEnd(0, 'A'), reasoningEnd(1, 'B'), usage(11), { type: 'finish', reason },
     ]
     const output = normalizeReasoningChunks(input)
-    const usageIndex = output.findIndex((chunk) => chunk.type === 'usage')
-    const finishIndex = output.findIndex((chunk) => chunk.type === 'finish')
-    assert.equal(output[usageIndex].usage.inputTokens, 11)
-    assert.equal(output[finishIndex].reason.kind, kind)
-    assert.ok(usageIndex < finishIndex)
+    assert.deepEqual(output.slice(-2), input.slice(-2))
   }
 })
 
@@ -340,8 +402,10 @@ test('applies the replay policy only after a real merge', () => {
   const mergedReplay = normalizeReasoningChunks([
     start(0), reasoningDelta(0, 'A'), reasoningEnd(0, 'A'),
     start(1), reasoningDelta(1, 'B'), reasoningEnd(1, 'B'),
-    finish('stop', { response: { id: 'three' }, blocks: ['A', 'B'] }),
+    { ...finish('stop', { response: { id: 'three' }, blocks: ['A', 'B'] }), requestId: 'req', traceId: 'trace' },
   ])
+  assert.equal(mergedReplay.at(-1).requestId, 'req')
+  assert.equal(mergedReplay.at(-1).traceId, 'trace')
   assert.deepEqual(mergedReplay.at(-1).replayState, { response: { id: 'three' } })
 
   const assembler = assemble(mergedReplay)
@@ -386,6 +450,24 @@ test('a repeated start for the still-open source keeps its deltas', () => {
     ['A', 'B'],
   )
   assert.equal(output.filter((chunk) => chunk.type === 'block-start').length, 1)
+})
+
+test('concurrent calls stream independently before upstream finishes', async () => {
+  const response = (label) => normalizeReasoningStream((async function* () {
+    yield reasoningEnd(0, label)
+    yield reasoningDelta(1, ' ')
+    yield reasoningEnd(1, ' done')
+    assert.fail('consumer should already have received both segments')
+  })())
+  const a = response('first')
+  const b = response('second')
+  for (const stream of [a, b]) assert.deepEqual((await stream.next()).value, start(0))
+  assert.deepEqual((await a.next()).value, reasoningDelta(0, 'first'))
+  assert.deepEqual((await b.next()).value, reasoningDelta(0, 'second'))
+  for (const stream of [a, b]) {
+    assert.deepEqual((await stream.next()).value, reasoningDelta(0, '\n\n done'))
+    await stream.return()
+  }
 })
 
 test('propagates upstream stream failures', async () => {
