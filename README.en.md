@@ -37,6 +37,6 @@ The plugin only processes new replies. Enabling it leaves earlier replies untouc
 
 ## DSH compatibility
 
-Tested with v0.3.0-rc.2 (December 2026).
+Tested with v0.4.0-rc.1 (December 2026).
 
 [MIT License](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)

@@ -1,15 +1,12 @@
-# Host packages this plugin builds and tests against: the single supported
-# baseline 0.3.0-rc.2 (the older 0.2.x window is closed). pnpm's supply-chain
-# release-age gate refuses freshly published prereleases until they age out, so
-# each exact version is listed here: the transitive @deepseek-ai closure of
-# cordis + dsh-llm for that baseline.
+# Only the exact host packages used by the development lockfile.
 minimumReleaseAgeExclude:
-  - '@deepseek-ai/cordis@4.2.0'
-  - '@deepseek-ai/cosmokit@1.10.0'
-  - '@deepseek-ai/dsh-brand@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-error@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-llm@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-timeout@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-util-crypto@0.3.0-rc.2'
-  - '@deepseek-ai/dsh-util-values@0.3.0-rc.2'
+  - '@deepseek-ai/cordis@4.3.0'
+  - '@deepseek-ai/cosmokit@1.11.0'
+  - '@deepseek-ai/dsh-brand@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-error@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-llm@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-timeout@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-typert-protocol@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-util-crypto@0.4.0-rc.1'
+  - '@deepseek-ai/dsh-util-values@0.4.0-rc.1'
+  - '@deepseek-ai/schemastery@3.21.0'

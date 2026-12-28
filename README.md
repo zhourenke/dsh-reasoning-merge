@@ -37,6 +37,6 @@ dsh plugin --profile web remove "@zhourenke/dsh-reasoning-merge"
 
 ## DSH 兼容性
 
-在 v0.3.0-rc.2（2026-12）下测试通过。
+在 v0.4.0-rc.1（2026-12）下测试通过。
 
 [MIT 许可证](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)
