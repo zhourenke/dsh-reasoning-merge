@@ -39,4 +39,8 @@ The plugin only processes new replies. Enabling it leaves earlier replies untouc
 
 Tested with v0.4.0-rc.1 (December 2026).
 
-[MIT License](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)
+## License
+
+This version uses the [MIT + No Capture License (MITNC-1.1)](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE). This source-available license permits commercial use by non-excluded parties under its terms.
+
+Commit [`6b81bee9bf61`](https://github.com/zhourenke/dsh-reasoning-merge/commit/6b81bee9bf6114a83d3b15d38474a12b03db8718) was the last version published under the [MIT](https://github.com/zhourenke/dsh-reasoning-merge/blob/6b81bee9bf6114a83d3b15d38474a12b03db8718/LICENSE) license. Existing MIT grants remain unchanged.

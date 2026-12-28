@@ -39,7 +39,7 @@
     "check:host": "pnpm run build && node scripts/check-host.mjs",
     "test": "pnpm run build && node --test"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.3.0",
     "@deepseek-ai/dsh-llm": "^0.4.0-rc.1"

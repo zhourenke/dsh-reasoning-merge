@@ -39,4 +39,8 @@ dsh plugin --profile web remove "@zhourenke/dsh-reasoning-merge"
 
 在 v0.4.0-rc.1（2026-12）下测试通过。
 
-[MIT 许可证](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)
+## 许可证
+
+本版本采用 [MIT + No Capture License (MITNC-1.1)](https://github.com/zhourenke/dsh-reasoning-merge/blob/main/LICENSE)。这是源码可用许可证，允许非排除方在遵守条款的前提下商用。
+
+最后一个以 [MIT](https://github.com/zhourenke/dsh-reasoning-merge/blob/6b81bee9bf6114a83d3b15d38474a12b03db8718/LICENSE) 许可证发布的版本是提交 [`6b81bee9bf61`](https://github.com/zhourenke/dsh-reasoning-merge/commit/6b81bee9bf6114a83d3b15d38474a12b03db8718)。此前已授予的 MIT 许可不受影响。
